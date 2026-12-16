@@ -14,7 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "com.lsp.callguard"
-        minSdk = 26
+        // ROLE_CALL_SCREENING, which blocking depends on, only exists from Android 10.
+        minSdk = 29
         targetSdk = 36
         versionCode = 10703
         versionName = "1.7.3"

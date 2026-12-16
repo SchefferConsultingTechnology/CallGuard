@@ -16,6 +16,5 @@ class CallDirectionTest {
     fun `incoming and undetermined calls are screened`() {
         assertTrue(shouldScreen(Call.Details.DIRECTION_INCOMING))
         assertTrue(shouldScreen(Call.Details.DIRECTION_UNKNOWN))
-        assertTrue(shouldScreen(null))
     }
 }

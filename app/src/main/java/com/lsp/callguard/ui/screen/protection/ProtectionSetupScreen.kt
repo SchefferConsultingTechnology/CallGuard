@@ -89,7 +89,7 @@ fun ProtectionSetupScreen(
                             roleRequestLauncher.launch(roleIntent)
                         } else {
                             try {
-                                context.startActivity(CallScreeningRoleChecker.createLegacyFallbackIntent())
+                                context.startActivity(CallScreeningRoleChecker.createDefaultAppsSettingsIntent())
                             } catch (_: ActivityNotFoundException) {
                                 context.startActivity(Intent(Settings.ACTION_SETTINGS))
                             }

@@ -24,7 +24,7 @@ class AppCallScreeningService : CallScreeningService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onScreenCall(callDetails: Call.Details) {
-        if (!shouldScreen(callDetails.directionOrNull())) {
+        if (!shouldScreen(callDetails.callDirection)) {
             respondToCall(callDetails, responseFor(allow = true))
             return
         }
