@@ -17,8 +17,8 @@ android {
         // ROLE_CALL_SCREENING, which blocking depends on, only exists from Android 10.
         minSdk = 29
         targetSdk = 36
-        versionCode = 10703
-        versionName = "1.7.3"
+        versionCode = 10800
+        versionName = "1.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
