@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.lsp.callguard.core.phone.PhoneServices
 import com.lsp.callguard.data.billing.BillingRepository
+import com.lsp.callguard.data.contacts.ContactsSyncJobService
+import com.lsp.callguard.data.contacts.ContactsSynchronizer
 import com.lsp.callguard.data.local.database.CallGuardDatabase
 import com.lsp.callguard.data.local.preferences.LicensePreferences
 import com.lsp.callguard.data.local.preferences.PhoneDataPreferences
@@ -28,6 +30,21 @@ class CallGuardApplication : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    val contactsSynchronizer: ContactsSynchronizer by lazy {
+        ContactsSynchronizer(
+            settings = SettingsPreferences(appPreferencesDataStore).settingsFlow,
+            license = LicensePreferences(appPreferencesDataStore).licenseFlow,
+            contactCache = DeviceContactCacheRepository(
+                CallGuardDatabase.getInstance(this).deviceContactDao()
+            ),
+            hasContactsPermission = ::hasContactsPermission,
+            loadDeviceContacts = ContactsRepository(
+                this,
+                PhoneServices.regionProvider(this)
+            )::getDeviceContacts
+        )
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -43,6 +60,19 @@ class CallGuardApplication : Application() {
             }
 
             phoneDataRenormalizer(regionProvider).runIfNeeded()
+
+            // At start and whenever contacts are switched or the plan changes. Watching starts
+            // before reading, so a change made in between is not missed.
+            contactsSynchronizer.enabled.collect { enabled ->
+                runCatching {
+                    if (enabled) {
+                        ContactsSyncJobService.ensureScheduled(this@CallGuardApplication)
+                    } else {
+                        ContactsSyncJobService.cancel(this@CallGuardApplication)
+                    }
+                }
+                contactsSynchronizer.sync()
+            }
         }
 
         // History follows the current tier's retention, at start and whenever the tier changes.
@@ -61,23 +91,22 @@ class CallGuardApplication : Application() {
 
     private fun phoneDataRenormalizer(regionProvider: RegionProvider): PhoneDataRenormalizer {
         val database = CallGuardDatabase.getInstance(this)
-        val settingsPreferences = SettingsPreferences(appPreferencesDataStore)
         val contactsRepository = ContactsRepository(this, regionProvider)
 
         return PhoneDataRenormalizer(
             allowedNumberDao = database.allowedNumberDao(),
             contactCache = DeviceContactCacheRepository(database.deviceContactDao()),
             preferences = PhoneDataPreferences(appPreferencesDataStore),
-            hasContactsConsent = {
-                settingsPreferences.settingsFlow.first().hasAcceptedContactsConsent
-            },
-            hasContactsPermission = {
-                ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
-                    PackageManager.PERMISSION_GRANTED
-            },
+            hasContactsConsent = { contactsSynchronizer.enabled.first() },
+            hasContactsPermission = ::hasContactsPermission,
             loadDeviceContacts = contactsRepository::getDeviceContacts,
             normalizer = PhoneServices.normalizer,
             regionProvider = regionProvider
         )
+    }
+
+    private fun hasContactsPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
+            PackageManager.PERMISSION_GRANTED
     }
 }

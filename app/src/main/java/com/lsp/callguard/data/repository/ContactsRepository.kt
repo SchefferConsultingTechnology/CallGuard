@@ -10,6 +10,7 @@ import com.lsp.callguard.domain.phone.PhoneNormalizer
 import com.lsp.callguard.domain.phone.RegionProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class ContactsRepository(
     private val context: Context,
@@ -36,8 +37,10 @@ class ContactsRepository(
                 null,
                 "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
             )
+                // Not the same as an empty address book: the caller must keep what it already has.
+                ?: throw IOException("Contacts provider unavailable")
 
-            cursor?.use {
+            cursor.use {
                 val idIndex = it.getColumnIndexOrThrow(
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID
                 )
